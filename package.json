@@ -1,0 +1,68 @@
+{
+  "name": "@telehost/jarvis-client",
+  "version": "0.1.0",
+  "description": "Jarvis monitoring agent client for Node.js — expose health metrics to the Jarvis autonomous monitoring agent via a standardized /jarvis/health endpoint. Works with Express, Fastify, Hono, and any middleware-based framework.",
+  "keywords": [
+    "monitoring",
+    "observability",
+    "health-check",
+    "alerting",
+    "whatsapp",
+    "jarvis",
+    "telehost",
+    "express",
+    "fastify",
+    "hono"
+  ],
+  "homepage": "https://github.com/telehostca/jarvis-client-node",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/telehostca/jarvis-client-node.git"
+  },
+  "license": "MIT",
+  "author": "TeleHost C.A. <info@telehost.net>",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./express": {
+      "types": "./dist/adapters/express.d.ts",
+      "import": "./dist/adapters/express.js"
+    },
+    "./fastify": {
+      "types": "./dist/adapters/fastify.d.ts",
+      "import": "./dist/adapters/fastify.js"
+    },
+    "./hono": {
+      "types": "./dist/adapters/hono.d.ts",
+      "import": "./dist/adapters/hono.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5.7",
+    "vitest": "^2.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
