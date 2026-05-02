@@ -73,6 +73,13 @@ export class JarvisManager {
     return this;
   }
 
+  /**
+   * Status priority:
+   *   - "down"     : metrics defined and ALL of them returned errors (app cannot
+   *                  compute its own state — total breakdown). Adapter maps to HTTP 503.
+   *   - "degraded" : at least one alert with severity "critical". HTTP 200.
+   *   - "healthy"  : default. HTTP 200.
+   */
   async buildPayload(): Promise<JarvisPayload> {
     const [metrics, alerts, custom] = await Promise.all([
       this.resolveAll(this.metrics),
@@ -82,11 +89,24 @@ export class JarvisManager {
 
     const hasCritical = alerts.some((a) => a.severity === "critical");
 
+    const definedMetricsCount = Object.keys(this.metrics).length;
+    const allMetricsFailed =
+      definedMetricsCount > 0 &&
+      Object.values(metrics).every(
+        (v) => v !== null && typeof v === "object" && "error" in (v as object)
+      );
+
+    const status: "healthy" | "degraded" | "down" = allMetricsFailed
+      ? "down"
+      : hasCritical
+        ? "degraded"
+        : "healthy";
+
     return {
       app: this.appName,
       version: this.appVersion,
       timestamp: new Date().toISOString(),
-      status: hasCritical ? "degraded" : "healthy",
+      status,
       metrics,
       alerts,
       custom,
@@ -110,26 +130,37 @@ export class JarvisManager {
     return Object.fromEntries(results);
   }
 
+  /**
+   * Alerts run in parallel (parity with metrics/custom resolution).
+   * Order in the output array matches declaration order.
+   */
   private async resolveAlerts(): Promise<Alert[]> {
     const entries = Object.entries(this.alerts);
-    const out: Alert[] = [];
-    for (const [key, fn] of entries) {
-      try {
-        const result = await this.withTimeout(fn(), this.timeoutMs);
-        if (result && typeof result === "object" && "severity" in result && "message" in result) {
-          out.push({
-            severity: (result as Alert).severity,
-            message: String((result as Alert).message),
-          });
+    const results = await Promise.all(
+      entries.map(async ([key, fn]): Promise<Alert | null> => {
+        try {
+          const result = await this.withTimeout(fn(), this.timeoutMs);
+          if (
+            result &&
+            typeof result === "object" &&
+            "severity" in result &&
+            "message" in result
+          ) {
+            return {
+              severity: (result as Alert).severity,
+              message: String((result as Alert).message),
+            };
+          }
+          return null;
+        } catch (e) {
+          return {
+            severity: "warning",
+            message: `Alert '${key}' failed: ${this.truncate((e as Error).message)}`,
+          };
         }
-      } catch (e) {
-        out.push({
-          severity: "warning",
-          message: `Alert '${key}' failed: ${this.truncate((e as Error).message)}`,
-        });
-      }
-    }
-    return out;
+      })
+    );
+    return results.filter((a): a is Alert => a !== null);
   }
 
   private async withTimeout<T>(p: T | Promise<T>, ms: number): Promise<T> {
